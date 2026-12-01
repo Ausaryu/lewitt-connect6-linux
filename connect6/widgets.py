@@ -1,6 +1,6 @@
-"""Widgets dessinés (Cairo) reproduisant le style visuel de Control Center :
-potards noirs à couronne graduée, faders à curseur blanc, vu-mètres vert/orange/rouge, courbe d'EQ.
-Tout est dessiné en vectoriel : aucune image de LEWITT n'est utilisée."""
+"""Custom-drawn widgets reproducing the look of Control Center:
+black knobs with a tick ring, faders with a white cap, green/orange/red level meters, EQ curve.
+Everything is vector-drawn: no LEWITT image is used."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def _stops(stops):
 
 
 class Painter:
-    """Sous-ensemble de l'API Cairo, rendu par GSK (aucune dépendance à gi-cairo)."""
+    """Subset of the Cairo API, rendered with GSK (no gi-cairo dependency)."""
 
     def __init__(self, widget, snapshot):
         self.w, self.sn = widget, snapshot
@@ -67,7 +67,7 @@ class Painter:
         self.has_pt = False
         self.font_size, self.bold = 9, False
 
-    # -- état
+    # -- state
     def set_source_rgb(self, r, g, b):
         self.src = (r, g, b, 1.0)
 
@@ -83,7 +83,7 @@ class Painter:
     def set_line_cap(self, c):
         self.cap = Gsk.LineCap.ROUND if c == 1 else Gsk.LineCap.BUTT
 
-    # -- chemins
+    # -- paths
     def move_to(self, x, y):
         self.pb.move_to(x, y)
         self.has_pt = True
@@ -162,7 +162,7 @@ class Painter:
     def stroke_preserve(self):
         self.stroke(keep=True)
 
-    # -- texte (Pango)
+    # -- text (Pango)
     def text(self, x, y, s, size=9, rgb=GREY_TXT, align="center", bold=False):
         lay = self.w.create_pango_layout(s)
         fd = Pango.FontDescription.from_string(f"Sans {'Bold ' if bold else ''}{size * 0.75:.1f}")
@@ -180,7 +180,7 @@ class Painter:
 
 
 class _Canvas(Gtk.Widget):
-    """Widget dessiné via GSK ; les sous-classes implémentent _draw(painter, w, h)."""
+    """Widget drawn with GSK; subclasses implement _draw(painter, w, h)."""
 
     def __init__(self):
         super().__init__()
@@ -200,12 +200,12 @@ def _text(cr, x, y, s, size=9, rgb=GREY_TXT, align="center", bold=False):
 
 
 class _Control(_Canvas):
-    """Base : valeur bornée, glisser vertical, molette, double-clic = valeur par défaut."""
+    """Base: bounded value, vertical drag, mouse wheel, double-click = default value."""
 
     def __init__(self, lo, hi, value, step, default, sensitivity):
         super().__init__()
         self.lo, self.hi, self.step = lo, hi, step
-        self.log = False  # échelle logarithmique (fréquences)
+        self.log = False  # logarithmic scale (frequencies)
         self.default = lo if default is None else default
         self.value = value
         self.sensitivity = sensitivity
@@ -227,7 +227,7 @@ class _Control(_Canvas):
         self.add_controller(click)
 
     def norm(self, v):
-        """Position 0..1 de la valeur v sur la course du contrôle."""
+        """Position 0..1 of value v along the control's travel."""
         if self.log:
             n = math.log(max(v, self.lo) / self.lo) / math.log(self.hi / self.lo)
         else:
@@ -255,7 +255,7 @@ class _Control(_Canvas):
             self._tick = None
 
     def animate_to(self, v):
-        """Suit une valeur venant du matériel en glissant en douceur (comme Control Center)."""
+        """Follow a value coming from the hardware with a smooth glide (like Control Center)."""
         if self.dragging:
             return
         self._target = min(self.hi, max(self.lo, v))
@@ -295,7 +295,7 @@ class _Control(_Canvas):
 
 
 class Knob(_Control):
-    """Potard noir à couronne de graduations, arc de valeur vert citron."""
+    """Black knob with a tick ring and a lime-green value arc."""
 
     def __init__(self, lo, hi, value=0.0, size=64, lab_lo="", lab_hi="", fmt="{:.1f} dB", step=0.5,
                  default=None, center_value=False, arc=False):
@@ -310,7 +310,7 @@ class Knob(_Control):
         r = self.size * 0.33
         a0, sweep = 0.75 * math.pi, 1.5 * math.pi
         frac = self.norm(self.value)
-        if self.arc:  # anneau vert citron (bouton Maximizer)
+        if self.arc:  # lime-green ring (Maximizer knob)
             cr.set_source_rgb(0.12, 0.12, 0.12)
             cr.set_line_width(5)
             cr.arc(cx, cy, r * 1.12, a0, a0 + sweep)
@@ -359,7 +359,7 @@ class Knob(_Control):
 
 
 class Fader(_Control):
-    """Fader vertical : rail noir, échelle en dB, curseur blanc."""
+    """Vertical fader: black track, dB scale, white cap."""
 
     MARKS = (12, 6, 0, -6, -12, -24, -36, -48, -60)
 
@@ -407,7 +407,7 @@ class Fader(_Control):
 
 
 class MeterScale(_Canvas):
-    """Graduations 0 … -60 dB d'un vu-mètre (statique : redessinées seulement au redimensionnement)."""
+    """0 … -60 dB scale of a level meter (static: redrawn only on resize)."""
 
     def __init__(self, height=280):
         super().__init__()
@@ -428,7 +428,7 @@ class MeterScale(_Canvas):
 
 
 class Meter(_Canvas):
-    """Vu-mètre mono/stéréo, -60..0 dB, maintien de crête."""
+    """Mono/stereo level meter, -60..0 dB, peak hold."""
 
     def __init__(self, channels=1, height=280):
         super().__init__()
@@ -443,7 +443,7 @@ class Meter(_Canvas):
 
     def set_levels(self, *db):
         for i, v in enumerate(db[: self.n]):
-            # descente douce, montée instantanée
+            # smooth fall, instant rise
             self.vals[i] = v if v > self.vals[i] else max(v, self.vals[i] - 1.5)
             if v >= self.peaks[i]:
                 self.peaks[i], self.hold[i] = v, 25
@@ -451,7 +451,7 @@ class Meter(_Canvas):
                 self.hold[i] -= 1
             else:
                 self.peaks[i] = max(v, self.peaks[i] - 0.8)
-        # ne redessiner que si l'affichage change (≈ 1/4 de pixel) : rien à faire dans le silence
+        # redraw only when the display changes (≈ 1/4 pixel): nothing to do in silence
         key = tuple(round(max(-61.0, x) * 2) for x in self.vals + self.peaks)
         if key != self._drawn:
             self._drawn = key
@@ -492,7 +492,7 @@ def _round(cr, x, y, w, h, r):
 
 
 # --------------------------------------------------------------------------------------------
-# Courbe d'EQ (biquads RBJ, mêmes types de filtres que le firmware)
+# EQ curve (RBJ biquads, same filter types as the firmware)
 # --------------------------------------------------------------------------------------------
 
 def biquad(ftype: int, f0: float, gain_db: float, q: float, fs: float = 48000.0):
@@ -510,9 +510,9 @@ def biquad(ftype: int, f0: float, gain_db: float, q: float, fs: float = 48000.0)
         s = 2 * math.sqrt(A) * alpha
         b = (A * ((A + 1) + (A - 1) * cw + s), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - s))
         a = ((A + 1) - (A - 1) * cw + s, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - s)
-    elif ftype == 3:    # Low cut (passe-haut)
+    elif ftype == 3:    # Low cut (high-pass)
         b = ((1 + cw) / 2, -(1 + cw), (1 + cw) / 2); a = (1 + alpha, -2 * cw, 1 - alpha)
-    elif ftype == 4:    # High cut (passe-bas)
+    elif ftype == 4:    # High cut (low-pass)
         b = ((1 - cw) / 2, 1 - cw, (1 - cw) / 2); a = (1 + alpha, -2 * cw, 1 - alpha)
     else:               # Notch
         b = (1, -2 * cw, 1); a = (1 + alpha, -2 * cw, 1 - alpha)
@@ -531,7 +531,7 @@ def response_db(bands, f, fs=48000.0):
 
 
 class EqCurve(_Canvas):
-    """Courbe de réponse de l'EQ 4 bandes (20 Hz – 20 kHz, ±20 dB comme le ResponseGraph officiel)."""
+    """Response curve of the 4-band EQ (20 Hz – 20 kHz, ±20 dB like the official ResponseGraph)."""
 
     def __init__(self, get_bands):
         super().__init__()
@@ -587,7 +587,7 @@ class EqCurve(_Canvas):
 
 
 class HpfIcon(_Canvas):
-    """Pictogramme du filtre passe-haut (pente puis plateau), couleur du texte du bouton."""
+    """High-pass filter icon (slope then plateau), in the button's text colour."""
 
     def __init__(self, w=22, h=12):
         super().__init__()

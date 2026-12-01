@@ -1,59 +1,51 @@
-# CONNECT 6 Control Center pour Linux
+# CONNECT 6 Control Center for Linux
 
-Port Linux **non officiel** du logiciel *LEWITT CONTROL CENTER* pour l'interface audio
-**LEWITT CONNECT 6** : mixeur DSP interne, effets, routage, presets, et sorties/entrées audio
-nommées sous PipeWire, comme sous Windows et macOS.
+An **unofficial** Linux port of *LEWITT CONTROL CENTER* for the **LEWITT CONNECT 6** USB audio
+interface: on-board DSP mixer, effects, routing, presets, and named PipeWire outputs/inputs,
+just like on Windows and macOS.
 
-> **English summary** — Unofficial Linux replacement for LEWITT Control Center, for the LEWITT
-> CONNECT 6 USB audio interface. It controls the on-board DSP mixer (Mix A/B faders, mutes),
-> preamp gain, 48 V, high-pass filter, phase, compressor, expander, 4-band EQ, ducker,
-> maximizer, output routing, presets (compatible with the official `.main.preset` files) and
-> exposes the interface as named PipeWire devices (Out 1/2…7/8, Mix A/B, Loopback 1–3…).
-> GTK 4 GUI + command-line tool, no extra dependency besides PyGObject. The USB protocol was
-> reverse-engineered for interoperability. Not affiliated with LEWITT GmbH.
-
-![Fenêtre principale](docs/control-center.png)
+![Main window](docs/control-center.png)
 
 <p align="center">
-  <img src="docs/equalizer.png" width="58%" alt="Égaliseur 4 bandes">
-  <img src="docs/dynamics.png" width="33%" alt="Compresseur, expandeur, ducker">
+  <img src="docs/equalizer.png" width="58%" alt="4-band equalizer">
+  <img src="docs/dynamics.png" width="33%" alt="Compressor, expander, ducker">
 </p>
 
-## Pourquoi
+## Why
 
-La CONNECT 6 est *class compliant* : le son fonctionne sous Linux sans pilote. Mais tout ce qui
-se règle dans *Control Center* (gain, 48 V, mixeur interne Mix A/B, effets, routage des sorties,
-loopbacks) n'était pas accessible, et la carte n'apparaissait que comme un bloc de 8 sorties et
-18 entrées anonymes. Ce projet comble les deux manques.
+The CONNECT 6 is *class compliant*, so audio works on Linux without a driver. But everything you
+set in *Control Center* (gain, 48 V, the internal Mix A/B mixer, effects, output routing,
+loopbacks) was out of reach, and the interface only showed up as an anonymous block of 8 outputs
+and 18 inputs. This project fills both gaps.
 
-## Fonctionnalités
+## Features
 
-| Fonction de Control Center | État |
+| Control Center feature | Status |
 |---|---|
-| Gain préampli, 48 V, passe-haut, inversion de phase (Input 1/2) | ✅ |
-| Mixeur Mix A / Mix B : faders, mutes, liaison A↔B (8 voies) | ✅ |
-| Compresseur, expandeur, EQ 4 bandes avec courbe (Input 1/2) | ✅ |
-| Ducker (6 voies stéréo) et sources de déclenchement | ✅ |
-| Maximizer Mix A / Mix B | ✅ |
-| Sorties : source, volume, mute (Speakers, Headphone 1/2, Mobile out, Loopback 1–3) | ✅ |
-| Source USB 1/2, bouton master de la carte, luminosité LED, mono mix, Input 1/2 stéréo | ✅ |
-| Vu-mètres, suivi en direct du gros bouton et des potards de la carte | ✅ |
-| Presets `.main.preset` (compatibles avec Control Center) | ✅ |
-| Sorties/entrées audio nommées (PipeWire) + reconnexion au rebranchement | ✅ |
-| Autosetup (réglage automatique gain/bruit) | ❌ pas encore décodé |
-| Mise à jour du firmware | ❌ volontairement exclue (risque de bricker la carte) |
-| Fréquence d'échantillonnage / buffer | gérés par PipeWire/ALSA |
+| Preamp gain, 48 V, high-pass filter, phase invert (Input 1/2) | ✅ |
+| Mix A / Mix B mixer: faders, mutes, A↔B link (8 channels) | ✅ |
+| Compressor, expander, 4-band EQ with response curve (Input 1/2) | ✅ |
+| Ducker (6 stereo channels) and its trigger sources | ✅ |
+| Mix A / Mix B maximizer | ✅ |
+| Outputs: source, volume, mute (Speakers, Headphone 1/2, Mobile out, Loopback 1–3) | ✅ |
+| USB 1/2 source, hardware master knob mapping, LED brightness, mono mix, Input 1/2 stereo link | ✅ |
+| Level meters, live tracking of the big knob and the hardware pots | ✅ |
+| `.main.preset` presets (compatible with Control Center) | ✅ |
+| Named audio outputs/inputs (PipeWire) + automatic reconnection on replug | ✅ |
+| Autosetup (automatic gain/noise setup) | ❌ not decoded yet |
+| Firmware update | ❌ deliberately left out (risk of bricking the interface) |
+| Sample rate / buffer size | handled by PipeWire/ALSA |
 
-L'interface reprend la disposition de Control Center (deux rangées : *Hardware inputs*,
-*Software channels*, *Master mixes*, *Loopback*, *Outputs*), avec une ligne d'aide en bas de
-fenêtre. Tout est dessiné en vectoriel : aucune image ni logo LEWITT n'est utilisé.
+The GUI follows the Control Center layout (two rows: *Hardware inputs*, *Software channels*,
+*Master mixes*, *Loopback*, *Outputs*), with a help line at the bottom of the window.
+Everything is vector-drawn: no LEWITT image or logo is used.
 
 ## Installation
 
-### Dépendances
+### Dependencies
 
-* Python ≥ 3.10, GTK 4 et libadwaita (PyGObject) ;
-* PipeWire avec `pactl` (pipewire-pulse) et `jq` pour la partie audio.
+* Python ≥ 3.10, GTK 4 and libadwaita (PyGObject);
+* PipeWire with `pactl` (pipewire-pulse) and `jq` for the audio part.
 
 ```sh
 # Debian / Ubuntu
@@ -64,9 +56,9 @@ sudo dnf install python3-gobject gtk4 libadwaita pipewire-pulseaudio jq
 sudo pacman -S python-gobject gtk4 libadwaita pipewire-pulse jq
 ```
 
-Aucune bibliothèque USB n'est nécessaire : le programme parle directement à `usbfs`.
+No USB library is needed: the program talks to `usbfs` directly.
 
-### Installer
+### Install
 
 ```sh
 git clone https://github.com/Ausaryu/lewitt-connect6-linux.git
@@ -74,103 +66,103 @@ cd lewitt-connect6-linux
 ./install.sh
 ```
 
-`install.sh` :
+`install.sh`:
 
-1. installe une règle udev pour accéder à la carte sans root (demande `sudo`, seulement si
-   la règle a changé) ;
-2. crée les commandes `connect6-control-center`, `connect6-ctl`, `connect6-audio` dans
-   `~/.local/bin` et une entrée dans le menu des applications ;
-3. installe et active deux services systemd utilisateur pour la partie audio (voir plus bas).
+1. installs a udev rule so the interface can be used without root (asks for `sudo`, only when
+   the rule changed);
+2. creates the `connect6-control-center`, `connect6-ctl` and `connect6-audio` commands in
+   `~/.local/bin`, plus an application menu entry;
+3. installs and enables two systemd user services for the audio part (see below).
 
-Il peut être relancé sans risque : les fichiers remplacés sont sauvegardés dans
-`~/.config/connect6-linux/backup-<date>/`, et l'audio n'est redémarré que si sa configuration
-a changé. Les commandes pointent vers le dossier cloné : ne le déplacez pas sans relancer
-`./install.sh`.
+It is safe to run again: replaced files are backed up to
+`~/.config/connect6-linux/backup-<date>/`, and audio is only restarted if its configuration
+changed. The commands point into the cloned folder: don't move it without running
+`./install.sh` again.
 
-Pour la partie audio, la carte doit être en profil **Pro Audio** (`connect6-audio pro-audio`
-ou dans les réglages son).
+For the audio part, the interface must use the **Pro Audio** profile (`connect6-audio pro-audio`
+or in your sound settings).
 
-### Désinstaller
+### Uninstall
 
 ```sh
 ./uninstall.sh
 ```
 
-Les presets et la configuration PipeWire générée sont conservés.
+Presets and the generated PipeWire configuration are kept.
 
-## Utilisation
+## Usage
 
 ```sh
 connect6-control-center
 ```
 
-ou *CONNECT 6 Control (Linux)* dans le menu. Une seule application à la fois peut piloter la
-carte : fermez l'interface graphique avant d'utiliser `connect6-ctl`.
+or *CONNECT 6 Control (Linux)* from the application menu. Only one program at a time can control
+the interface: close the GUI before using `connect6-ctl`.
 
-* **Presets** : copiez vos fichiers `*.main.preset` de Control Center dans
-  `~/.config/connect6-linux/presets/`, ils apparaissent dans le menu *PRESET*.
-* **Molette / glisser** sur les potards et faders, **double-clic** pour revenir à la valeur
-  par défaut.
-* Les boutons **A** / **B** sous chaque voie coupent la voie dans le Mix A / Mix B (rouge = coupé).
-* La relecture de la carte s'arrête quand la fenêtre est réduite, et rien ne tourne quand
-  l'application est fermée.
+* **Presets**: copy your Control Center `*.main.preset` files to
+  `~/.config/connect6-linux/presets/`; they show up in the *PRESET* menu.
+* **Mouse wheel / drag** on knobs and faders, **double-click** to reset to the default value.
+* The **A** / **B** buttons under each channel mute it in Mix A / Mix B (red = muted).
+* Hover over anything to get a description in the bottom bar.
+* Polling the interface stops while the window is minimized, and nothing runs when the app is
+  closed.
 
-### Ligne de commande
+### Command line
 
 ```sh
-connect6-ctl info                              # n° de série, firmware
-connect6-ctl list                              # paramètres connus et plages officielles
+connect6-ctl info                              # serial number, firmware
+connect6-ctl list                              # known parameters and official ranges
 connect6-ctl get Main.Input1.Volume
 connect6-ctl set Main.Input1.PhantomPower true
 connect6-ctl set Main.Speakers.Volume -20
-connect6-ctl levels                            # vu-mètres en direct
-connect6-ctl preset-load "Mon preset.main.preset"
-connect6-ctl preset-save sauvegarde.main.preset
-connect6-ctl dump --raw                        # structures brutes (debug)
-CONNECT6_FAKE=1 connect6-control-center        # carte simulée, sans matériel
+connect6-ctl levels                            # live level meters
+connect6-ctl preset-load "My preset.main.preset"
+connect6-ctl preset-save backup.main.preset
+connect6-ctl dump --raw                        # raw structs (debugging)
+CONNECT6_FAKE=1 connect6-control-center        # simulated interface, no hardware needed
 ```
 
-`connect6-ctl set` refuse les valeurs hors des plages officielles (`--force` pour passer outre).
+`connect6-ctl set` rejects values outside the official ranges (`--force` to override).
 
-## Audio : sorties et entrées nommées (PipeWire)
+## Audio: named outputs and inputs (PipeWire)
 
-En profil Pro Audio, Linux ne voit qu'une sortie 8 canaux et une entrée 18 canaux. Le projet
-les découpe en périphériques nommés, comme le pilote Windows :
+In the Pro Audio profile, Linux only sees one 8-channel output and one 18-channel input. The
+project splits them into named devices, like the Windows driver does:
 
-| Sorties | Entrées |
+| Outputs | Inputs |
 |---|---|
-| Out 1/2, Out 3/4, Out 5/6, Out 7/8 | Mic/Line/Instr 1, 2 et 1/2, Aux in, Mobile in, Loopback 1–3, Mix A, Mix B |
+| Out 1/2, Out 3/4, Out 5/6, Out 7/8 | Mic/Line/Instr 1, 2 and 1/2, Aux in, Mobile in, Loopback 1–3, Mix A, Mix B |
 
-* `connect6-audio generate` écrit `~/.config/pipewire/connect6.conf` pour la carte branchée
-  (nom ALSA retrouvé via PipeWire ou udev, aucun numéro de série en dur) ;
-* `connect6-loopbacks.service` lance cette configuration et la régénère à chaque démarrage ;
-* `connect6-watch.service` attend les événements PipeWire (aucune consommation au repos) et,
-  au rebranchement, relance les périphériques puis remet Out 1/2 et Mic/Line/Instr 1 par défaut ;
-* `connect6-audio status` liste les périphériques présents ; l'application affiche aussi
-  « PipeWire 14/14 » en bas, et le nom Linux d'une voie au survol de son titre.
+* `connect6-audio generate` writes `~/.config/pipewire/connect6.conf` for the plugged-in
+  interface (ALSA name found through PipeWire or udev, no hard-coded serial number);
+* `connect6-loopbacks.service` runs that configuration and regenerates it on every start;
+* `connect6-watch.service` waits for PipeWire events (no CPU use when idle) and, on replug,
+  restarts the named devices, then makes Out 1/2 and Mic/Line/Instr 1 the defaults again;
+* `connect6-audio status` lists the devices that are present; the app also shows
+  "PipeWire 14/14" at the bottom, and the Linux name of a channel when you hover its title.
 
-Ces services fonctionnent indépendamment de l'interface graphique.
+These services work independently of the GUI.
 
-## Compatibilité
+## Compatibility
 
-Testé sur une CONNECT 6 (`29c2:0005`, `bcdDevice 22.70`, protocole de Control Center 5.2.x / API v1)
-sous Ubuntu 26.04 avec PipeWire. Les autres modèles LEWITT (CONNECT 2…) utilisent un autre protocole et
-ne sont pas pris en charge.
+Tested with a CONNECT 6 (`29c2:0005`, `bcdDevice 22.70`, Control Center 5.2.x protocol / API v1)
+on Ubuntu 26.04 with PipeWire. Other LEWITT models (CONNECT 2…) use a different protocol and are
+not supported.
 
-Retours bienvenus dans les *issues* : modèle, version du firmware (`connect6-ctl info`),
-distribution, et ce qui marche ou non.
+Feedback is welcome in the *issues*: model, firmware version (`connect6-ctl info`),
+distribution, and what works or doesn't.
 
-## Fonctionnement
+## How it works
 
-### Protocole USB
+### USB protocol
 
-La carte expose une interface vendeur *CONNECT 6 CONTROLS*. Les réglages passent par des requêtes
-de classe UAC2 `MEM` (bRequest `0x03`) sur l'entité `0x33` :
+The interface exposes a vendor interface called *CONNECT 6 CONTROLS*. Settings go through UAC2
+class `MEM` requests (bRequest `0x03`) on entity `0x33`:
 
-* lecture `bmRequestType=0xA1`, écriture `0x21` ;
-* `wValue = (1 << 8) | id_message`, `wIndex = 0x33 << 8 | interface`, `wLength = taille`.
+* read `bmRequestType=0xA1`, write `0x21`;
+* `wValue = (1 << 8) | message_id`, `wIndex = 0x33 << 8 | interface`, `wLength = size`.
 
-| id | message | taille | accès |
+| id | message | size | access |
 |---|---|---|---|
 | 0x00 | settings | 128 | R/W |
 | 0x01 | status | 64 | R |
@@ -180,49 +172,48 @@ de classe UAC2 `MEM` (bRequest `0x03`) sur l'entité `0x33` :
 | 0x0d | dsp_tweaking | 256 | R/W |
 | 0x11 | levels | 192 | R |
 
-Les valeurs en dB sont en virgule fixe 8.8 (`int16 / 256`). Le firmware ne reçoit que des
-structures complètes : comme le logiciel officiel, on lit, modifie puis réécrit la structure.
-Le détail des champs est dans [`connect6/layout.py`](connect6/layout.py).
+dB values are 8.8 fixed point (`int16 / 256`). The firmware only accepts whole structs: like the
+official software, we read, modify, then write back the struct. Field details are in
+[`connect6/layout.py`](connect6/layout.py).
 
-### Plages des réglages
+### Parameter ranges
 
-Reprises du logiciel officiel :
+Taken from the official software:
 
-| Bloc | Réglage | Plage |
+| Block | Parameter | Range |
 |---|---|---|
-| Entrée | Gain | -6 … 72 dB |
-| Mixeur | Fader entrées micro / voies stéréo | -60 … 0 dB / -60 … +12 dB |
-| Compresseur | Threshold · Ratio · Attack · Release · Makeup | -60 … -1 dB · 1 … 20:1 · 1 … 300 ms · 50 … 1000 ms · 0 … 20 dB |
-| Expandeur | Threshold · Ratio · Attack · Release · Range | -60 … -1 dB · 1 … 3:1 · 1 … 200 ms · 1 … 1000 ms · 0 … 60 dB |
+| Input | Gain | -6 … 72 dB |
+| Mixer | Mic input faders / stereo channel faders | -60 … 0 dB / -60 … +12 dB |
+| Compressor | Threshold · Ratio · Attack · Release · Makeup | -60 … -1 dB · 1 … 20:1 · 1 … 300 ms · 50 … 1000 ms · 0 … 20 dB |
+| Expander | Threshold · Ratio · Attack · Release · Range | -60 … -1 dB · 1 … 3:1 · 1 … 200 ms · 1 … 1000 ms · 0 … 60 dB |
 | Ducker | Threshold · Gain reduction · Attack · Release | -60 … -1 dB · 1 … 30 dB · 1 … 1000 ms · 10 … 8000 ms |
-| Égaliseur | Fréquence · Gain de bande · Q · Gain de sortie | 20 … 20000 Hz · -20 … +20 dB · 0,1 … 10 · -20 … +20 dB |
+| Equalizer | Frequency · Band gain · Q · Output gain | 20 … 20000 Hz · -20 … +20 dB · 0.1 … 10 · -20 … +20 dB |
 | Mix bus | Maximizer | 0 … 10 |
 
-### Organisation du code
+### Code layout
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `connect6/protocol.py` | accès USB (ioctl usbfs), messages, structures, carte simulée |
-| `connect6/layout.py` | position des champs dans chaque structure |
-| `connect6/device.py` | paramètres nommés comme dans les presets officiels, plages, presets, maximizer |
-| `connect6/app.py` | interface GTK 4 / libadwaita |
-| `connect6/widgets.py` | potards, faders, vu-mètres, courbe d'EQ (dessin GSK) |
-| `connect6/audio.py` | génération de la config PipeWire, état des périphériques nommés |
+| `connect6/protocol.py` | USB access (usbfs ioctl), messages, structs, simulated interface |
+| `connect6/layout.py` | field offsets in each struct |
+| `connect6/device.py` | parameters named as in the official presets, ranges, presets, maximizer |
+| `connect6/app.py` | GTK 4 / libadwaita GUI |
+| `connect6/widgets.py` | knobs, faders, level meters, EQ curve (GSK drawing) |
+| `connect6/audio.py` | PipeWire config generation, named device status |
 | `connect6/cli.py` | `connect6-ctl` |
-| `audio/` | services systemd utilisateur et script de reconnexion |
-| `udev/` | règle d'accès USB |
+| `audio/` | systemd user services and the reconnection script |
+| `udev/` | USB access rule |
 
-## Avertissement
+## Disclaimer
 
-Projet indépendant, **non affilié à LEWITT GmbH ni soutenu par elle**. « LEWITT », « CONNECT 6 »
-et « Control Center » sont des marques de leurs propriétaires, citées uniquement pour indiquer
-le matériel pris en charge. Le protocole a été retrouvé par rétro-ingénierie à des seules fins
-d'interopérabilité (directive 2009/24/CE, art. 6). Aucun code, image ou fichier de LEWITT n'est
-distribué ici.
+Independent project, **not affiliated with or endorsed by LEWITT GmbH**. "LEWITT", "CONNECT 6"
+and "Control Center" are trademarks of their respective owners, mentioned only to identify the
+supported hardware. The protocol was reverse-engineered solely for interoperability purposes
+(EU Directive 2009/24/EC, Art. 6). No LEWITT code, image or file is distributed here.
 
-Le logiciel est fourni sans garantie : il écrit dans la mémoire de réglages de la carte (jamais
-dans son firmware). En cas de souci, débranchez et rebranchez la carte, puis rechargez un preset.
+The software comes with no warranty: it writes to the interface's settings memory (never to its
+firmware). If something goes wrong, unplug and replug the interface, then reload a preset.
 
-## Licence
+## License
 
 [GPL-3.0](LICENSE)

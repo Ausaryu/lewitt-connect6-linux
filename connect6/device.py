@@ -1,9 +1,8 @@
-"""Modèle haut niveau de la CONNECT 6, calqué sur l'arbre ``lewitt::tree::buildConnect6Tree``.
+"""High-level model of the CONNECT 6, modelled on the ``lewitt::tree::buildConnect6Tree`` tree.
 
-Comme le logiciel officiel, on garde pour chaque structure inscriptible une copie « lue »
-(état du matériel) et une copie « à écrire » ; une modification met à jour la copie à écrire
-puis envoie la structure complète (read-modify-write), exactement comme
-``LocalUSBLewittDeviceBackend::write``.
+Like the official software, each writable struct is kept as a "read" copy (hardware state);
+a change is applied to a copy of it and the whole struct is sent back (read-modify-write),
+exactly like ``LocalUSBLewittDeviceBackend::write``.
 """
 
 from __future__ import annotations
@@ -13,25 +12,24 @@ from dataclasses import dataclass
 
 from . import protocol as P
 
-# Types de filtre EQ (libellés et valeurs extraits de l'IHM officielle)
+# EQ filter types (labels and values extracted from the official GUI)
 EQ_TYPES = {3: "Low cut", 0: "Low shelf", 2: "Peak", 5: "Notch", 1: "High shelf", 4: "High cut"}
 
-# Enumérations extraites des listes lewitt::co::EnumItem de l'IHM officielle
+# Enumerations extracted from the lewitt::co::EnumItem lists of the official GUI
 MIXER_SOURCES = {0: "Mix A", 1: "Mix B", 2: "Input 1", 3: "Input 2", 4: "Input 1/2", 5: "Aux in",
                  6: "Mobile in", 7: "Out 1/2", 8: "Out 3/4", 9: "Out 5/6", 10: "Out 7/8"}
 INPUT12_SOURCES = {0: "Mic/Line/Instr. 1/2", 1: "Aux in", 2: "Mobile in", 3: "Loopback1", 4: "Mix A", 5: "Mix B"}
 MASTER_SLIDER_MAP = {0: "None", 1: "Speakers", 2: "Headphone 1", 4: "Headphone 2"}
 LED_BRIGHTNESS = {1: "Low", 0: "Medium", 2: "High"}
 
-# Plages (graduations des potards officiels)
+# Ranges (scales of the official knobs)
 GAIN_RANGE = (-6.0, 72.0)
 MAXIMIZER_RANGE = (0.0, 10.0)
 
-# Plages officielles des réglages, extraites du binaire Control Center (macOS x86_64) :
-# arguments de juce::Slider::setRange passés par les constructeurs PluginKnobsPanel,
-# PluginInOutMetersPanel, DuckerComponent, EqualizerComponent, ResponseGraph (bornes du
-# graphe EQ) et ControlPoint (Q min/max). Clé = suffixe du chemin de paramètre.
-# Valeur = (min, max, pas, unité).
+# Official parameter ranges, extracted from the Control Center binary (macOS x86_64):
+# juce::Slider::setRange arguments passed by the PluginKnobsPanel, PluginInOutMetersPanel,
+# DuckerComponent, EqualizerComponent, ResponseGraph (EQ graph bounds) and ControlPoint
+# (Q min/max) constructors. Key = parameter path suffix. Value = (min, max, step, unit).
 DSP_RANGES = {
     "Compressor.Threshold": (-60.0, -1.0, 0.1, "dB"),
     "Compressor.Ratio": (1.0, 20.0, 0.1, ":1"),
@@ -53,13 +51,13 @@ DSP_RANGES = {
     "Q": (0.1, 10.0, 0.01, ""),
     "Gain": (*GAIN_RANGE, 0.5, "dB"),
 }
-# Faders de mixage : VertSlider(-60, max) ; max = 0 dB sur les entrées micro, +12 dB ailleurs
+# Mix faders: VertSlider(-60, max); max = 0 dB on the mic inputs, +12 dB elsewhere
 FADER_RANGE_INPUT = (-60.0, 0.0)
 FADER_RANGE_STEREO = (-60.0, 12.0)
 
 
 def param_range(path: str):
-    """(min, max, pas, unité) officiels d'un paramètre, ou None s'il n'est pas borné."""
+    """Official (min, max, step, unit) of a parameter, or None if it is unbounded."""
     parts = path.split(".")
     if parts[-1] in ("FaderMixA", "FaderMixB"):
         lo, hi = FADER_RANGE_INPUT if parts[1] in INPUTS else FADER_RANGE_STEREO
@@ -73,14 +71,14 @@ def param_range(path: str):
     return None
 
 INPUTS = ("Input1", "Input2")
-# Canaux stéréo du mixeur, dans l'ordre de l'arbre officiel (indices ducker 0..5)
+# Stereo mixer channels, in the order of the official tree (ducker indices 0..5)
 STEREO_CHANNELS = ("AuxIn", "MobileIn", "Out12", "Out34", "Out56", "Out78")
 CHANNEL_LABELS = {
     "Input1": "Input 1", "Input2": "Input 2", "AuxIn": "Aux in", "MobileIn": "Mobile in",
     "Out12": "Out 1/2", "Out34": "Out 3/4", "Out56": "Out 5/6", "Out78": "Out 7/8",
 }
 
-# Sorties physiques / virtuelles : (nom, champ volume, champ mute, index mixer_mapping)
+# Physical / virtual outputs: (name, volume field, mute field, mixer_mapping index)
 OUTPUTS = (
     ("Speakers", "gen/out_volumes/0", "gen/out_mutes/0", 0),
     ("Headphone1", "gen/out_volumes/1", "gen/out_mutes/1", 1),
@@ -100,7 +98,7 @@ OUTPUT_LABELS = {
 
 
 def _fader_fields(channel: str) -> dict[str, str]:
-    """Champs mixer (fader A/B, mute A/B, lien) d'un canal."""
+    """Mixer fields (fader A/B, mute A/B, link) of a channel."""
     if channel == "Out78":
         return {"a": "MIXA_out78_fader", "b": "MIXB_out78_fader",
                 "ma": "MIXA_out78_mute", "mb": "MIXB_out78_mute", "unlink": "out78_faders_unlinked"}
@@ -111,7 +109,7 @@ def _fader_fields(channel: str) -> dict[str, str]:
 
 @dataclass
 class Param:
-    """Paramètre nommé : quelle structure, quel champ, quelle conversion."""
+    """Named parameter: which struct, which field, which conversion."""
     struct: str      # "settings" | "mixer" | "dsp"
     field: str
     kind: str        # "q88" (dB*256), "int", "bool", "bool_inv"
@@ -136,7 +134,7 @@ class Param:
 
 
 def build_params() -> dict[str, Param]:
-    """Construit la table « chemin Control Center » -> champ de structure."""
+    """Build the "Control Center path" -> struct field table."""
     p: dict[str, Param] = {}
     S, M, D = "settings", "mixer", "dsp"
     p["Main.Input12StereoLinked"] = Param(M, "in12_stereolink_enabled", "bool")
@@ -216,12 +214,12 @@ def build_params() -> dict[str, Param]:
 
 PARAMS = build_params()
 
-# Bits du masque « key » du ducker (DuckerBitInput1, DuckerBitInput2, DuckerBitAuxIn, DuckerBitMobileIn)
+# Bits of the ducker "key" mask (DuckerBitInput1, DuckerBitInput2, DuckerBitAuxIn, DuckerBitMobileIn)
 DUCKER_KEY_BITS = (("Input1", 0), ("Input2", 1), ("AuxIn", 2), ("MobileIn", 3))
 
 
 class Connect6:
-    """CONNECT 6 : lecture d'état, écriture de paramètres, vu-mètres."""
+    """CONNECT 6: state reading, parameter writing, level meters."""
 
     STRUCTS = {"settings": P.Settings, "mixer": P.Mixer, "dsp": P.DspTweaking}
 
@@ -244,14 +242,14 @@ class Connect6:
     def close(self):
         self.usb.close()
 
-    # -- lecture ------------------------------------------------------------------------
+    # -- reading ------------------------------------------------------------------------
     def refresh(self) -> None:
         with self.lock:
             for name, cls in self.STRUCTS.items():
                 self.cur[name] = cls(self.usb.read(cls.MSG))
 
     def refresh_struct(self, name: str) -> bool:
-        """Relit une seule structure ; True si son contenu a changé."""
+        """Re-read a single struct; True if its content changed."""
         with self.lock:
             cls = self.STRUCTS[name]
             new = cls(self.usb.read(cls.MSG))
@@ -276,7 +274,7 @@ class Connect6:
                 out.append(s)
         return out
 
-    # -- paramètres ---------------------------------------------------------------------
+    # -- parameters --------------------------------------------------------------------
     def get(self, path: str):
         prm = PARAMS[path]
         return prm.decode(self.cur[prm.struct][prm.field])
@@ -285,11 +283,11 @@ class Connect6:
         if strict:
             rng = param_range(path)
             if rng and not rng[0] <= float(value) <= rng[1]:
-                raise ValueError(f"{path} : {value} hors plage officielle [{rng[0]} ; {rng[1]}] {rng[3]}")
+                raise ValueError(f"{path}: {value} outside the official range [{rng[0]}, {rng[1]}] {rng[3]}")
         self.set_many({path: value})
 
     def set_many(self, values: dict) -> None:
-        """Applique plusieurs paramètres ; une écriture USB par structure touchée."""
+        """Apply several parameters; one USB write per affected struct."""
         with self.lock:
             pending: dict[str, P.PackedStruct] = {}
             for path, value in values.items():
@@ -300,7 +298,7 @@ class Connect6:
                 self.usb.write(st.MSG, bytes(st.raw))
                 self.cur[name] = st
 
-    # -- bouton Maximizer (0..10), logique reprise de l'IHM officielle -----------------------
+    # -- Maximizer knob (0..10), same logic as the official GUI ------------------------------
     def get_maximizer(self, mix: str) -> float:
         lo = "mixA" if mix == "MixerA" else "mixB"
         d = self.cur["dsp"]
@@ -319,9 +317,9 @@ class Connect6:
             f"Main.{mix}.Maximizer.Threshold": thr / 256.0,
         })
 
-    # -- presets au format officiel (*.main.preset, presetVersion 2) -------------------------
+    # -- presets in the official format (*.main.preset, presetVersion 2) ----------------------
     def apply_preset(self, preset: dict) -> list[str]:
-        """Applique un preset JSON de Control Center. Retourne les clés ignorées."""
+        """Apply a Control Center JSON preset. Return the ignored keys."""
         payload = preset.get("payload", preset)
         values: dict[str, object] = {}
         skipped: list[str] = []
@@ -339,7 +337,7 @@ class Connect6:
                     skipped.append(path)
 
         walk(payload, "Main")
-        # « MixerX.Volume » = bouton Maximizer 0..10 (non stocké tel quel dans le matériel)
+        # "MixerX.Volume" = Maximizer knob 0..10 (not stored as such in the hardware)
         maxi = {m: values.pop(f"Main.{m}.Volume") for m in ("MixerA", "MixerB")
                 if f"Main.{m}.Volume" in values}
         skipped = [k for k in skipped if not k.endswith(("Calibration",)) and k not in

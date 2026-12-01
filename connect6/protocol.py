@@ -1,16 +1,16 @@
-"""Transport USB et messages du protocole LEWITT CONNECT 6 (API v1).
+"""USB transport and messages of the LEWITT CONNECT 6 protocol (API v1).
 
-Rétro-ingénierie de LEWITT CONTROL CENTER 5.2.2 (backend ``LewittDeviceThesyconMacBackend``) :
+Reverse-engineered from LEWITT CONTROL CENTER 5.2.2 (``LewittDeviceThesyconMacBackend`` backend):
 
-* chaque « interface » du firmware est une structure C packée de taille fixe ;
-* lecture  : requête de classe UAC2 ``MEM`` (bRequest=0x03), bmRequestType=0xA1 ;
-* écriture : même requête, bmRequestType=0x21 ;
-* ``wValue  = (version_majeure_API << 8) | id_message``
-* ``wIndex  = (0x33 << 8) | numéro_interface`` (entité 0x33 du firmware) ;
-* ``wLength = taille de la structure``.
+* each firmware "interface" is a fixed-size packed C struct;
+* read:  UAC2 class request ``MEM`` (bRequest=0x03), bmRequestType=0xA1;
+* write: same request, bmRequestType=0x21;
+* ``wValue  = (api_major_version << 8) | message_id``
+* ``wIndex  = (0x33 << 8) | interface_number`` (firmware entity 0x33);
+* ``wLength = struct size``.
 
-Aucune dépendance : on parle directement à usbfs (/dev/bus/usb) par ioctl, comme le fait libusb.
-L'interface DFU (mise à jour firmware) n'est JAMAIS utilisée par ce module.
+No dependencies: talks to usbfs (/dev/bus/usb) directly through ioctl, as libusb does.
+The DFU interface (firmware update) is NEVER used by this module.
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ PRODUCT_ID_CONNECT6 = 0x0005
 API_MAJOR = 1
 ENTITY_ID = 0x33
 UAC2_MEM = 0x03
-REQ_IN = 0xA1   # classe | interface | device->host
-REQ_OUT = 0x21  # classe | interface | host->device
+REQ_IN = 0xA1   # class | interface | device->host
+REQ_OUT = 0x21  # class | interface | host->device
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ class MessageDef:
     writable: bool
 
 
-# Table extraite des méthodes PackedStructMessage<iface_*>::{messageId,size,isReadable,isWritable}
+# Table extracted from the methods PackedStructMessage<iface_*>::{messageId,size,isReadable,isWritable}
 SETTINGS = MessageDef("settings", 0x00, 0x80, True, True)
 STATUS = MessageDef("status", 0x01, 0x40, True, False)
 MIXER = MessageDef("mixer", 0x02, 0x80, True, True)
@@ -88,11 +88,11 @@ class DeviceAccessError(RuntimeError):
 
 
 class DeviceBusy(DeviceAccessError):
-    """L'interface de contrôle est déjà utilisée par un autre programme."""
+    """The control interface is already in use by another program."""
 
 
 def find_devices(product_id: int = PRODUCT_ID_CONNECT6) -> list[dict]:
-    """Liste les CONNECT 6 branchées via sysfs."""
+    """List the plugged-in CONNECT 6 devices via sysfs."""
     found = []
     for d in glob.glob("/sys/bus/usb/devices/*"):
         try:
@@ -122,7 +122,7 @@ def find_devices(product_id: int = PRODUCT_ID_CONNECT6) -> list[dict]:
 
 
 def _find_controls_interface(sysfs: str) -> int:
-    """Numéro de l'interface « CONNECT 6 CONTROLS » (classe vendeur 0xFF/0xF0)."""
+    """Number of the "CONNECT 6 CONTROLS" interface (vendor class 0xFF/0xF0)."""
     for d in glob.glob(os.path.join(sysfs, "*:*")):
         try:
             cls = int(open(os.path.join(d, "bInterfaceClass")).read(), 16)
@@ -136,13 +136,13 @@ def _find_controls_interface(sysfs: str) -> int:
 
 
 class Connect6USB:
-    """Accès bas niveau : lecture/écriture de messages bruts."""
+    """Low-level access: read/write raw messages."""
 
     def __init__(self, node: str | None = None, timeout_ms: int = 500):
         devs = find_devices()
         if node is None:
             if not devs:
-                raise DeviceNotFound("Aucune LEWITT CONNECT 6 détectée (USB 29c2:0005).")
+                raise DeviceNotFound("No LEWITT CONNECT 6 found (USB 29c2:0005).")
             info = devs[0]
         else:
             info = next((d for d in devs if d["node"] == node), {"node": node, "sysfs": "", "serial": ""})
@@ -152,12 +152,12 @@ class Connect6USB:
             self.fd = os.open(info["node"], os.O_RDWR)
         except PermissionError as e:
             raise DeviceAccessError(
-                f"Accès refusé à {info['node']}. Installez la règle udev "
-                "(udev/70-lewitt-connect.rules) puis rebranchez la carte."
+                f"Permission denied on {info['node']}. Install the udev rule "
+                "(udev/70-lewitt-connect.rules), then unplug and replug the interface."
             ) from e
-        # L'interface audio-control (0) appartient à snd-usb-audio : le noyau refuse les requêtes
-        # qui lui sont adressées. Le firmware accepte aussi l'interface CONTROLS (libre) : on
-        # essaie d'abord celle-ci, puis 0 en secours.
+        # The audio-control interface (0) belongs to snd-usb-audio: the kernel rejects requests
+        # addressed to it. The firmware also accepts the (unclaimed) CONTROLS interface, so we
+        # try that one first and fall back to 0.
         ctl = _find_controls_interface(info.get("sysfs", "")) if info.get("sysfs") else 3
         self._iface_candidates = [ctl, 0]
         self.iface = None
@@ -173,7 +173,7 @@ class Connect6USB:
     def __exit__(self, *exc):
         self.close()
 
-    # -- bas niveau -----------------------------------------------------------------------
+    # -- low level ------------------------------------------------------------------------
     def _ctrl(self, req_type: int, w_value: int, w_index: int, buf: bytearray) -> int:
         cbuf = (ctypes.c_uint8 * max(1, len(buf))).from_buffer(buf) if buf else (ctypes.c_uint8 * 1)()
         xfer = _CtrlTransfer(req_type, UAC2_MEM, w_value, w_index, len(buf), self.timeout_ms,
@@ -196,32 +196,32 @@ class Connect6USB:
                 raise
         assert last is not None
         if isinstance(last, OSError) and last.errno == errno.EBUSY:
-            raise DeviceBusy("La CONNECT 6 est déjà utilisée par un autre programme "
-                             "(Control Center Linux déjà ouvert ?). Fermez-le puis réessayez.") from last
+            raise DeviceBusy("The CONNECT 6 is already in use by another program "
+                             "(is the Linux Control Center already open?). Close it and try again.") from last
         raise last
 
     # -- messages -------------------------------------------------------------------------
     def read(self, msg: MessageDef) -> bytes:
         if not msg.readable:
-            raise ValueError(f"Le message {msg.name} n'est pas lisible")
+            raise ValueError(f"Message {msg.name} is not readable")
         buf = bytearray(msg.size)
         n = self._transfer(REQ_IN, msg, buf)
         return bytes(buf[:n])
 
     def write(self, msg: MessageDef, data: bytes) -> int:
         if not msg.writable:
-            raise ValueError(f"Le message {msg.name} n'est pas inscriptible")
+            raise ValueError(f"Message {msg.name} is not writable")
         if len(data) != msg.size:
-            raise ValueError(f"{msg.name} : taille {len(data)} != {msg.size}")
+            raise ValueError(f"{msg.name}: size {len(data)} != {msg.size}")
         return self._transfer(REQ_OUT, msg, bytearray(data))
 
 
 # --------------------------------------------------------------------------------------------
-# Structures packées
+# Packed structs
 # --------------------------------------------------------------------------------------------
 
 class PackedStruct:
-    """Vue nommée sur une structure packée (champs extraits de Meta<iface_*>::info)."""
+    """Named view over a packed struct (fields extracted from Meta<iface_*>::info)."""
 
     FIELDS: list[tuple[str, int, str]] = []
     MSG: MessageDef
@@ -269,9 +269,9 @@ class DspTweaking(PackedStruct):
 
 
 def _levels_fields() -> list[tuple[str, int, str]]:
-    """Disposition de iface_levels_t, reconstituée depuis les getters de buildConnect6Tree.
+    """Layout of iface_levels_t, rebuilt from the buildConnect6Tree getters.
 
-    (offsets dans l'objet Connect6Device - 0x710 ; valeurs int16 en dB * 256)
+    (offsets in the Connect6Device object - 0x710; int16 values in dB * 256)
     """
     f: list[tuple[str, int, str]] = []
 
@@ -313,12 +313,12 @@ class Levels(PackedStruct):
 
 
 class FakeUSB:
-    """Carte simulée (CONNECT6_FAKE=1) pour développer/tester l'IHM sans matériel."""
+    """Simulated device (CONNECT6_FAKE=1) to develop/test the GUI without hardware."""
 
     def __init__(self):
         import math, time
         self._m, self._t = math, time
-        self.info = {"node": "fake", "serial": "SIMULATION", "product": "CONNECT 6", "bcdDevice": "22.70"}
+        self.info = {"node": "fake", "serial": "SIMULATED", "product": "CONNECT 6", "bcdDevice": "22.70"}
         self.iface = 3
         self.mem = {m.msg_id: bytearray(m.size) for m in ALL_MESSAGES}
         self.mem[VERSION.msg_id][:16] = b"FW 2.2.7\0\0\0\0\0\0\0\0"

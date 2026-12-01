@@ -1,2 +1,2 @@
-# LEWITT (CONNECT 6 et autres) : accès utilisateur au périphérique USB pour le contrôle du mixeur DSP
+# LEWITT (CONNECT 6 and others): user access to the USB device to control the DSP mixer
 SUBSYSTEM=="usb", ATTRS{idVendor}=="29c2", MODE="0660", TAG+="uaccess"

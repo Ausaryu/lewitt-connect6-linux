@@ -1,6 +1,6 @@
 #!/bin/sh
-# Désinstalle CONNECT 6 pour Linux (services audio, lanceurs, règle udev).
-# Conserve ~/.config/connect6-linux (presets, sauvegardes) et ~/.config/pipewire/connect6.conf.
+# Uninstalls CONNECT 6 for Linux (audio services, launchers, udev rule).
+# Keeps ~/.config/connect6-linux (presets, backups) and ~/.config/pipewire/connect6.conf.
 D=$(cd "$(dirname "$0")" && pwd)
 UNITS="$HOME/.config/systemd/user"
 systemctl --user disable --now connect6-watch.service connect6-loopbacks.service 2>/dev/null
@@ -14,4 +14,4 @@ rm -f "$HOME/.local/share/applications/connect6-control-center.desktop"
 if [ -f /etc/udev/rules.d/70-lewitt-connect.rules ]; then
   sudo rm -f /etc/udev/rules.d/70-lewitt-connect.rules && sudo udevadm control --reload
 fi
-echo "Désinstallé. Conservés : ~/.config/connect6-linux/ et ~/.config/pipewire/connect6.conf"
+echo "Uninstalled. Kept: ~/.config/connect6-linux/ and ~/.config/pipewire/connect6.conf"

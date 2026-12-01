@@ -1,7 +1,7 @@
-"""Interface graphique (GTK4) de la LEWITT CONNECT 6 — port Linux de Control Center.
+"""GTK 4 GUI for the LEWITT CONNECT 6 — Linux port of Control Center.
 
-Style visuel calqué sur l'application officielle : fond anthracite, accent vert citron (#96be0d),
-boutons à contour vert quand actifs, mutes rouges, potards à couronne, faders à curseur blanc.
+Look modelled on the official app: charcoal background, lime-green accent (#96be0d),
+green-outlined buttons when active, red mutes, knobs with a tick ring, faders with a white cap.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def header(text):
 
 
 class Debouncer:
-    """Regroupe les modifications rapides (glissement de fader) en une écriture USB."""
+    """Group rapid changes (fader drags) into a single USB write."""
 
     def __init__(self, win, delay_ms=30):
         self.win, self.delay, self.pending, self.src = win, delay_ms, {}, 0
@@ -137,7 +137,7 @@ LEVEL_KEYS = {"Input1": "in/input1", "Input2": "in/input2", "AuxIn": "in/aux", "
 
 
 class Cell(Gtk.Box):
-    """Case de la grille, avec son titre (comme les panneaux de Control Center)."""
+    """Grid cell with its title (like the Control Center panels)."""
 
     def __init__(self, win, title, spacing=6, key=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
@@ -148,7 +148,7 @@ class Cell(Gtk.Box):
         t.add_css_class("c6-cell-title")
         ln = audio.linux_name(key) if key else None
         if ln:
-            win.add_hint(t, f"Sous Linux : {ln[0]} audio « {ln[1]} »")
+            win.add_hint(t, f"On Linux: audio {ln[0]} \"{ln[1]}\"")
         self.append(t)
 
     def _toggle(self, label, path, tip=None, icon=None, classes=("c6-btn",), child=None):
@@ -164,27 +164,27 @@ class Cell(Gtk.Box):
 
 
 class ChannelStrip(Cell):
-    """Voie du mixeur : entrée micro/instrument ou voie stéréo (Aux, Mobile, Out x/y)."""
+    """Mixer channel: mic/instrument input or stereo channel (Aux, Mobile, Out x/y)."""
 
     def __init__(self, win: "MainWindow", ch: str):
         super().__init__(win, CHANNEL_LABELS[ch].upper(), key=ch)
         self.ch, self.is_input = ch, ch in INPUTS
         if self.is_input:
             auto = btn("AUTO SETUP", toggle=False, classes=("c6-btn", "c6-wide"),
-                       tip="Autosetup : assistant pas encore porté sous Linux")
+                       tip="Autosetup: assistant not ported to Linux yet")
             auto.set_sensitive(False)
             self.append(auto)
             self.gain = Knob(*GAIN_RANGE, size=66, lab_lo="-6 dB", lab_hi="72 dB", fmt="{:.0f}", step=0.5,
                              default=0.0, center_value=True)
             self.gain.set_halign(Gtk.Align.CENTER)
             self.gain.on_change = lambda v: win.ui_change(f"Main.{ch}.Volume", v)
-            win.add_hint(self.gain, "Gain d'entrée (-6 … 72 dB) ; double-clic : 0 dB")
+            win.add_hint(self.gain, "Input gain (-6 … 72 dB); double-click: 0 dB")
             self.append(self.gain)
             row = Gtk.Box(spacing=4, homogeneous=True)
-            row.append(self._toggle("48V", f"Main.{ch}.PhantomPower", "Alimentation fantôme 48 V"))
-            row.append(self._toggle(None, f"Main.{ch}.HighPassFilter", "Filtre passe-haut (coupe les grondements)",
+            row.append(self._toggle("48V", f"Main.{ch}.PhantomPower", "48 V phantom power"))
+            row.append(self._toggle(None, f"Main.{ch}.HighPassFilter", "High-pass filter (cuts rumble)",
                                     child=HpfIcon()))
-            row.append(self._toggle("Ø", f"Main.{ch}.PhaseFlip", "Inversion de phase"))
+            row.append(self._toggle("Ø", f"Main.{ch}.PhaseFlip", "Phase invert"))
             self.append(row)
             self.append(Gtk.Separator())
             for block in ("Expander", "Compressor", "Equalizer"):
@@ -202,24 +202,24 @@ class ChannelStrip(Cell):
             mid.append(w)
             if mix:
                 w.on_change = lambda v, m=mix: self._fader(m, v)
-                win.add_hint(w, f"Niveau de {CHANNEL_LABELS[ch]} dans le Mix {mix} ({lo:g} … {hi:+g} dB)")
+                win.add_hint(w, f"Level of {CHANNEL_LABELS[ch]} in Mix {mix} ({lo:g} … {hi:+g} dB)")
         self.append(mid)
         row = Gtk.Box(spacing=4, homogeneous=True)
-        row.append(self._toggle("A", f"Main.{ch}.MixAMute", "Couper cette voie dans le Mix A",
+        row.append(self._toggle("A", f"Main.{ch}.MixAMute", "Mute this channel in Mix A",
                                 classes=("c6-btn", "c6-mute")))
-        self.link = self._toggle(None, f"Main.{ch}.MixABLinked", "Lier les faders Mix A et Mix B",
+        self.link = self._toggle(None, f"Main.{ch}.MixABLinked", "Link the Mix A and Mix B faders",
                                  icon="insert-link-symbolic", classes=("c6-btn", "c6-flat"))
         row.append(self.link)
-        row.append(self._toggle("B", f"Main.{ch}.MixBMute", "Couper cette voie dans le Mix B",
+        row.append(self._toggle("B", f"Main.{ch}.MixBMute", "Mute this channel in Mix B",
                                 classes=("c6-btn", "c6-mute")))
         self.append(row)
 
     def _dsp(self, block):
         box = Gtk.Box(spacing=3)
         path = f"Main.{self.ch}.{block}.Active"
-        box.append(self._toggle(None, path, f"Activer / couper le {block.lower()}", icon="system-shutdown-symbolic",
+        box.append(self._toggle(None, path, f"Turn the {block.lower()} on / off", icon="system-shutdown-symbolic",
                                 classes=("c6-btn", "c6-power")))
-        g = btn(block.upper(), toggle=False, classes=("c6-btn", "c6-wide"), tip=f"Ouvrir les réglages {block}")
+        g = btn(block.upper(), toggle=False, classes=("c6-btn", "c6-wide"), tip=f"Open the {block} settings")
         g.set_hexpand(True)
         g.connect("clicked", lambda *_: DspDialog(self.win, self.ch, block).present())
         self.win.add_hint(g)
@@ -249,7 +249,7 @@ class ChannelStrip(Cell):
 
 
 class OutputStrip(Cell):
-    """Sortie ou loopback : source (menu), vu-mètre stéréo + fader de volume, mute."""
+    """Output or loopback: source (menu), stereo meter + volume fader, mute."""
 
     LV = {"Speakers": "out/speakers", "Headphone1": "out/headphone1", "Headphone2": "out/headphone2",
           "MobileOut": "out/mobile", "Loopback": "loopback/1", "Loopback2": "loopback/2", "Loopback3": "loopback/3"}
@@ -261,7 +261,7 @@ class OutputStrip(Cell):
         self.src = Gtk.DropDown.new_from_strings([MIXER_SOURCES[k] for k in self.values])
         self.src.add_css_class("c6-dd")
         self.src.connect("notify::selected", self._src)
-        self.src._hint = f"Signal envoyé vers {OUTPUT_LABELS[name]}"
+        self.src._hint = f"Signal sent to {OUTPUT_LABELS[name]}"
         win.add_hint(self.src)
         self.append(self.src)
         mid = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER, vexpand=True)
@@ -274,7 +274,7 @@ class OutputStrip(Cell):
         mid.append(self.fader)
         self.append(mid)
         if has_mute:
-            self.append(self._toggle("MUTE", f"Main.{name}.Mute", f"Couper {OUTPUT_LABELS[name]}",
+            self.append(self._toggle("MUTE", f"Main.{name}.Mute", f"Mute {OUTPUT_LABELS[name]}",
                                      classes=("c6-btn", "c6-mute", "c6-wide")))
 
     def _src(self, w, *_):
@@ -297,13 +297,13 @@ class OutputStrip(Cell):
 
 
 class MixCell(Cell):
-    """Master mix : interrupteur + bouton Maximizer (0…10, anneau vert)."""
+    """Master mix: power switch + Maximizer knob (0…10, green ring)."""
 
     def __init__(self, win, mix):
         super().__init__(win, "MIX A" if mix == "MixerA" else "MIX B", spacing=10, key=mix)
         self.mix = mix
         row = Gtk.Box(spacing=3)
-        row.append(self._toggle(None, f"Main.{mix}.Maximizer.Enabled", "Activer / couper le maximizer",
+        row.append(self._toggle(None, f"Main.{mix}.Maximizer.Enabled", "Turn the maximizer on / off",
                                 icon="system-shutdown-symbolic", classes=("c6-btn", "c6-power")))
         lab = Gtk.Label(label="MAXIMIZER", hexpand=True)
         lab.add_css_class("c6-maxi")
@@ -313,7 +313,7 @@ class MixCell(Cell):
                          arc=True)
         self.knob.set_halign(Gtk.Align.CENTER)
         self.knob.on_change = lambda v: win.set_maximizer(mix, v)
-        win.add_hint(self.knob, "Maximizer : densité / volume perçu du mix (0 = désactivé)")
+        win.add_hint(self.knob, "Maximizer: density / perceived loudness of the mix (0 = off)")
         self.append(self.knob)
 
     def sync(self, dev):
@@ -322,9 +322,9 @@ class MixCell(Cell):
 
 
 class DspDialog(Adw.Window):
-    """Éditeur d'un bloc DSP (paramètres identiques à Control Center)."""
+    """Editor for a DSP block (same parameters as Control Center)."""
 
-    # Ordre et libellés des potards de Control Center ; plages : device.DSP_RANGES
+    # Order and labels of the Control Center knobs; ranges: device.DSP_RANGES
     SPECS = {
         "Compressor": [("Threshold", "THRESHOLD"), ("Ratio", "RATIO"), ("Attack", "ATTACK"),
                        ("Release", "RELEASE"), ("Makeup", "MAKEUP")],
@@ -394,11 +394,11 @@ class DspDialog(Adw.Window):
             lo, hi, st, unit = param_range(path)
             v = float(win.dev.get(path))
             if key == "GainReduction":
-                v = abs(v)  # certains canaux sortent d'usine avec -20 ; l'appli officielle écrit +x dB
+                v = abs(v)  # some channels ship with -20 from the factory; the official app writes +x dB
             fmt = ("{:.0f}:1" if st >= 1 else "{:.1f}:1") if unit == ":1" else \
                   ("{:.0f} " if st >= 1 else "{:.1f} ") + unit
             kn = Knob(lo, hi, v, size=60, lab_lo=f"{lo:g}", lab_hi=f"{hi:g}", fmt=fmt, step=st)
-            kn.log = unit == "ms" and hi / lo >= 100  # temps : course logarithmique, plus précise en bas
+            kn.log = unit == "ms" and hi / lo >= 100  # times: logarithmic travel, finer at the low end
             kn.on_change = lambda val, p=path: self._set(p, val)
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
             lab = Gtk.Label(label=title)
@@ -407,7 +407,7 @@ class DspDialog(Adw.Window):
             col.append(kn)
             knobrow.append(col)
         if block == "Ducker":
-            body.append(section("DÉCLENCHÉ PAR"))
+            body.append(section("TRIGGERED BY"))
             keys = Gtk.Box(spacing=4, homogeneous=True)
             mask = int(win.dev.get(f"{self.base}.DuckerButtons"))
             for src, bit in DUCKER_KEY_BITS:
@@ -450,7 +450,7 @@ def alsa_rate() -> str:
             continue
         if "CONNECT 6" in txt or "Lewitt" in txt:
             m = re.search(r"Momentary freq = (\d+)", txt)
-            return f"{int(m.group(1)) / 1000:g} kHz" if m else "flux audio inactif"
+            return f"{int(m.group(1)) / 1000:g} kHz" if m else "no audio stream"
     return "?"
 
 
@@ -462,9 +462,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.syncing = False
         self.deb = Debouncer(self)
         self.strips: list = []
-        self.last_ui = 0.0  # dernière action de l'utilisateur (time.monotonic)
-        # La relecture USB ne tourne que fenêtre ouverte et visible : en pause si réduite/cachée,
-        # arrêtée à la fermeture. Rien ne tourne quand l'appli est fermée.
+        self.last_ui = 0.0  # last user action (time.monotonic)
+        # USB polling only runs while the window is open and visible: paused when minimized/hidden,
+        # stopped on close. Nothing runs when the app is closed.
         self._stop = threading.Event()
         self._shown = threading.Event()
         self._shown.set()
@@ -477,7 +477,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.toast.set_child(root)
         self.set_content(self.toast)
 
-        # barre du haut : marque | PRESET | SAMPLE RATE | infos | réglages
+        # top bar: brand | PRESET | SAMPLE RATE | about | settings
         top = Gtk.WindowHandle()
         bar = Gtk.Box(spacing=10)
         bar.add_css_class("c6-top")
@@ -491,22 +491,22 @@ class MainWindow(Adw.ApplicationWindow):
         self.preset_dd.add_css_class("c6-dd")
         self.preset_dd.add_css_class("c6-top-dd")
         self.preset_dd.connect("notify::selected", self._preset_chosen)
-        self.preset_dd._hint = f"Presets Control Center (*.main.preset) du dossier {PRESET_DIR}"
+        self.preset_dd._hint = f"Control Center presets (*.main.preset) from {PRESET_DIR}"
         self.add_hint(self.preset_dd)
         bar.append(self.preset_dd)
         bar.append(self._top_label("SAMPLE RATE:"))
         self.rate = Gtk.Label(label="?")
         self.rate.add_css_class("c6-field")
-        self.rate._hint = "Fréquence d'échantillonnage en cours (fixée par PipeWire / ALSA sous Linux)"
+        self.rate._hint = "Current sample rate (set by PipeWire / ALSA on Linux)"
         self.add_hint(self.rate)
         bar.append(self.rate)
-        info = btn(icon="help-about-symbolic", toggle=False, tip="À propos")
+        info = btn(icon="help-about-symbolic", toggle=False, tip="About")
         info.connect("clicked", self._about)
         self.add_hint(info)
         bar.append(info)
         self.settings_btn = Gtk.MenuButton(icon_name="emblem-system-symbolic")
         self.settings_btn.add_css_class("c6-btn")
-        self.settings_btn._hint = "Réglages généraux, presets, relecture de l'état"
+        self.settings_btn._hint = "General settings, presets, state re-read"
         self.add_hint(self.settings_btn)
         bar.append(self.settings_btn)
         bar.append(Gtk.WindowControls(side=Gtk.PackType.END))
@@ -522,8 +522,8 @@ class MainWindow(Adw.ApplicationWindow):
         bottom.append(self.hint_lab)
         self.audio_lab = Gtk.Label(xalign=1)
         self.audio_lab.add_css_class("c6-dim")
-        self.audio_lab._hint = ("Périphériques audio nommés (PipeWire) : connect6-audio status pour le détail, "
-                                "./install.sh pour les (ré)installer")
+        self.audio_lab._hint = ("Named audio devices (PipeWire): connect6-audio status for details, "
+                                "./install.sh to (re)install them")
         self.add_hint(self.audio_lab)
         bottom.append(self.audio_lab)
         self.status = Gtk.Label(xalign=1)
@@ -538,7 +538,7 @@ class MainWindow(Adw.ApplicationWindow):
         return lab
 
     def add_hint(self, w, text=None):
-        """Texte d'aide affiché en bas de fenêtre au survol (comme Control Center)."""
+        """Help text shown at the bottom of the window on hover (like Control Center)."""
         text = text or getattr(w, "_hint", None)
         if not text:
             return
@@ -547,19 +547,19 @@ class MainWindow(Adw.ApplicationWindow):
         mc.connect("leave", lambda *_: self.hint_lab.set_label(""))
         w.add_controller(mc)
 
-    # -- connexion ------------------------------------------------------------------------
+    # -- connection -----------------------------------------------------------------------
     def _connect(self):
         try:
             self.dev = Connect6()
         except P.DeviceBusy as e:
-            return self._status_page("dialog-information-symbolic", "CONNECT 6 déjà utilisée", str(e))
+            return self._status_page("dialog-information-symbolic", "CONNECT 6 already in use", str(e))
         except P.DeviceAccessError as e:
-            return self._status_page("dialog-password-symbolic", "Accès USB refusé", str(e))
+            return self._status_page("dialog-password-symbolic", "USB access denied", str(e))
         except P.DeviceNotFound as e:
-            return self._status_page("audio-card-symbolic", "CONNECT 6 introuvable", str(e) + "\nBranchez la carte.")
+            return self._status_page("audio-card-symbolic", "CONNECT 6 not found", str(e) + "\nPlug in the interface.")
         except Exception as e:  # noqa: BLE001
             traceback.print_exc()
-            return self._status_page("dialog-error-symbolic", "Erreur de communication", str(e))
+            return self._status_page("dialog-error-symbolic", "Communication error", str(e))
         self.fw = " ".join(self.dev.version_strings()[:1])
         self._check_audio()
         self._build()
@@ -578,7 +578,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _status_page(self, icon, title, desc):
         sp = Adw.StatusPage(icon_name=icon, title=title, description=desc)
-        b = Gtk.Button(label="Réessayer", halign=Gtk.Align.CENTER)
+        b = Gtk.Button(label="Retry", halign=Gtk.Align.CENTER)
         b.add_css_class("pill")
         b.add_css_class("suggested-action")
         b.connect("clicked", lambda *_: (self.stack.remove(sp), self._connect()))
@@ -594,7 +594,7 @@ class MainWindow(Adw.ApplicationWindow):
         return self.dev is None and self.stack.get_visible_child() is sp
 
     def _build(self):
-        # Grille de 24 colonnes : voies de la 1re rangée = 3 colonnes, cases de la 2e rangée = 2 colonnes
+        # 24-column grid: first-row channels span 3 columns, second-row cells span 2 columns
         g = Gtk.Grid(column_homogeneous=True, hexpand=True, vexpand=True)
         g.add_css_class("c6-grid")
         g.attach(header("HARDWARE INPUTS"), 0, 0, 12, 1)
@@ -629,9 +629,9 @@ class MainWindow(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=10, margin_bottom=10,
                       margin_start=10, margin_end=10)
         self.combo: dict[str, tuple[Gtk.DropDown, list[int]]] = {}
-        for path, title, enum in (("Main.Input12Source", "Source envoyée sur USB 1/2", INPUT12_SOURCES),
-                                  ("Main.MasterSliderMap", "Bouton master de la carte", MASTER_SLIDER_MAP),
-                                  ("Main.LEDBrightness", "Luminosité des LED", LED_BRIGHTNESS)):
+        for path, title, enum in (("Main.Input12Source", "Source sent to USB 1/2", INPUT12_SOURCES),
+                                  ("Main.MasterSliderMap", "Hardware master knob", MASTER_SLIDER_MAP),
+                                  ("Main.LEDBrightness", "LED brightness", LED_BRIGHTNESS)):
             box.append(section(title.upper()))
             keys = list(enum)
             dd = Gtk.DropDown.new_from_strings([enum[k] for k in keys])
@@ -646,9 +646,9 @@ class MainWindow(Adw.ApplicationWindow):
             self.gtoggles[path] = t
             box.append(t)
         box.append(Gtk.Separator())
-        for label, cb in (("Charger un preset…", self._preset_load), ("Enregistrer un preset…", self._preset_save),
-                          ("Ouvrir le dossier des presets", self._preset_dir),
-                          ("Relire l'état du matériel", lambda *_: self._full_sync())):
+        for label, cb in (("Load a preset…", self._preset_load), ("Save a preset…", self._preset_save),
+                          ("Open the presets folder", self._preset_dir),
+                          ("Re-read the hardware state", lambda *_: self._full_sync())):
             b_ = Gtk.Button(label=label)
             b_.add_css_class("flat")
             b_.connect("clicked", lambda w, f=cb: (pop.popdown(), f()))
@@ -673,12 +673,12 @@ class MainWindow(Adw.ApplicationWindow):
         finally:
             self.syncing = False
 
-    # Lecture USB dans un fil séparé (une requête prend 4 à 6 ms) pour garder l'IHM fluide :
-    # vu-mètres toutes les 40 ms, volumes/gains (settings) toutes les 80 ms, mixer + DSP chaque seconde.
+    # USB reads run in a separate thread (one request takes 4 to 6 ms) to keep the GUI smooth:
+    # meters every 40 ms, volumes/gains (settings) every 80 ms, mixer + DSP every second.
     def _poller(self, dev, stop):
         tick = 0
         while not stop.is_set():
-            if not self._shown.is_set():  # fenêtre réduite : aucune requête USB
+            if not self._shown.is_set():  # window minimized: no USB requests
                 self._shown.wait(0.5)
                 continue
             t0 = time.monotonic()
@@ -702,13 +702,13 @@ class MainWindow(Adw.ApplicationWindow):
             self._shown.clear()
         else:
             self._shown.set()
-            if self.dev:  # au retour, relire tout ce qui a pu changer sur la carte
+            if self.dev:  # when shown again, re-read whatever changed on the device
                 self.last_ui = 0.0
                 self._check_audio()
                 threading.Thread(target=self._resync, args=(self.dev,), daemon=True).start()
 
     def _check_audio(self):
-        """État des périphériques PipeWire nommés (une fois au lancement et au retour de la fenêtre)."""
+        """State of the named PipeWire devices (once at startup and when the window is shown again)."""
         def work():
             st = audio.status()
             GLib.idle_add(self._show_audio, sum(st.values()), len(st))
@@ -746,14 +746,14 @@ class MainWindow(Adw.ApplicationWindow):
             return False
         self._stop.set()
         self.dev = None
-        self.toast.add_toast(Adw.Toast(title=f"Connexion perdue : {e}"))
+        self.toast.add_toast(Adw.Toast(title=f"Connection lost: {e}"))
         self.strips.clear()
         for c in list(self.stack):
             self.stack.remove(c)
-        self._status_page("audio-card-symbolic", "CONNECT 6 déconnectée", "Rebranchez la carte.")
+        self._status_page("audio-card-symbolic", "CONNECT 6 disconnected", "Plug the interface back in.")
         return False
 
-    # -- écriture -------------------------------------------------------------------------
+    # -- writing --------------------------------------------------------------------------
     def ui_change(self, path, value):
         if self.syncing or not self.dev:
             return
@@ -766,7 +766,7 @@ class MainWindow(Adw.ApplicationWindow):
         try:
             self.dev.set_many(vals)
         except Exception as e:  # noqa: BLE001
-            self.toast.add_toast(Adw.Toast(title=f"Écriture refusée : {e}"))
+            self.toast.add_toast(Adw.Toast(title=f"Write rejected: {e}"))
             self.dev.refresh()
             self._full_sync()
 
@@ -777,18 +777,18 @@ class MainWindow(Adw.ApplicationWindow):
         try:
             self.dev.set_maximizer(mix, v)
         except Exception as e:  # noqa: BLE001
-            self.toast.add_toast(Adw.Toast(title=f"Écriture refusée : {e}"))
+            self.toast.add_toast(Adw.Toast(title=f"Write rejected: {e}"))
 
     # -- presets --------------------------------------------------------------------------
     def _file_dialog(self, save):
-        d = Gtk.FileDialog(title="Preset Control Center")
-        f = Gtk.FileFilter(name="Presets LEWITT (*.main.preset)")
+        d = Gtk.FileDialog(title="Control Center preset")
+        f = Gtk.FileFilter(name="LEWITT presets (*.main.preset)")
         f.add_pattern("*.preset")
         store = Gio.ListStore.new(Gtk.FileFilter)
         store.append(f)
         d.set_filters(store)
         if save:
-            d.set_initial_name("Mon preset.main.preset")
+            d.set_initial_name("My preset.main.preset")
             os.makedirs(PRESET_DIR, exist_ok=True)
         d.set_initial_folder(Gio.File.new_for_path(PRESET_DIR))
         return d
@@ -813,9 +813,9 @@ class MainWindow(Adw.ApplicationWindow):
             skipped = self.dev.apply_preset(json.load(open(path)))
             self.dev.refresh()
             self._full_sync()
-            self.toast.add_toast(Adw.Toast(title="Preset appliqué" + (f" ({len(skipped)} clés ignorées)" if skipped else "")))
+            self.toast.add_toast(Adw.Toast(title="Preset applied" + (f" ({len(skipped)} keys ignored)" if skipped else "")))
         except Exception as e:  # noqa: BLE001
-            self.toast.add_toast(Adw.Toast(title=f"Preset invalide : {e}"))
+            self.toast.add_toast(Adw.Toast(title=f"Invalid preset: {e}"))
 
     def _preset_dir(self, *_):
         os.makedirs(PRESET_DIR, exist_ok=True)
@@ -834,7 +834,7 @@ class MainWindow(Adw.ApplicationWindow):
             try:
                 f = dlg.save_finish(res)
                 json.dump(self.dev.export_preset(f.get_basename().split(".")[0]), open(f.get_path(), "w"), indent=2)
-                self.toast.add_toast(Adw.Toast(title="Preset enregistré"))
+                self.toast.add_toast(Adw.Toast(title="Preset saved"))
                 self._reload_presets()
             except GLib.Error:
                 pass
@@ -843,9 +843,9 @@ class MainWindow(Adw.ApplicationWindow):
     def _about(self, *_):
         Adw.AboutDialog(
             application_name="CONNECT 6 Control (Linux)", version="0.3",
-            comments="Port Linux non officiel du contrôle de la LEWITT CONNECT 6.\n"
-                     "Protocole retrouvé par rétro-ingénierie d'interopérabilité.\n"
-                     "Projet indépendant, sans lien avec LEWITT GmbH.",
+            comments="Unofficial Linux port of the LEWITT CONNECT 6 control software.\n"
+                     "Protocol reverse-engineered for interoperability.\n"
+                     "Independent project, not affiliated with LEWITT GmbH.",
             license_type=Gtk.License.GPL_3_0,
         ).present(self)
 

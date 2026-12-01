@@ -1,8 +1,8 @@
-"""Disposition mémoire des messages du protocole CONNECT 6 (API v1).
+"""Memory layout of the CONNECT 6 protocol messages (API v1).
 
-Extrait automatiquement des tables de réflexion LWT::Connect6::APIv1::Meta<iface_*>::info
-du binaire LEWITT CONTROL CENTER 5.2.2 (macOS, x86_64). Ne pas éditer à la main.
-Chaque champ : (nom, offset, format struct little-endian).
+Automatically extracted from the LWT::Connect6::APIv1::Meta<iface_*>::info reflection tables
+of the LEWITT CONTROL CENTER 5.2.2 binary (macOS, x86_64). Do not edit by hand.
+Each field: (name, offset, little-endian struct format).
 """
 
 SETTINGS_FIELDS = [

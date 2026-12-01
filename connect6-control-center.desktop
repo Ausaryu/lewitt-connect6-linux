@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=CONNECT 6 Control (Linux)
-Comment=Mixeur DSP de la LEWITT CONNECT 6
+Comment=DSP mixer and settings for the LEWITT CONNECT 6
+Comment[fr]=Mixeur DSP de la LEWITT CONNECT 6
 Exec=connect6-control-center
 Icon=audio-card
 Categories=Audio;AudioVideo;Settings;

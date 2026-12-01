@@ -1,5 +1,5 @@
 [Unit]
-Description=Relance CONNECT 6 au rebranchement
+Description=Restart the CONNECT 6 named devices on replug
 After=pipewire-pulse.service connect6-loopbacks.service
 Requires=pipewire-pulse.service
 
