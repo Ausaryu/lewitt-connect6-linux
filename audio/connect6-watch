@@ -1,0 +1,34 @@
+#!/bin/bash
+# Relance les sorties/entrees CONNECT 6 quand la carte est (re)branchee,
+# puis remet Out 1/2 et Mic 1 par defaut et y ramene les sons en cours.
+# (projet lewitt-connect6-linux ; lance par connect6-watch.service)
+export LC_ALL=C
+SINK=connect6.out-1-2
+SOURCE=connect6.mic-line-instr-1
+
+restore_defaults() {
+  for i in $(seq 1 20); do
+    pactl list sinks short | grep -q "	$SINK	" && break
+    sleep 0.5
+  done
+  pactl set-default-sink "$SINK"
+  pactl set-default-source "$SOURCE"
+  # deplace seulement les applications (pas les flux internes connect6.*)
+  for id in $(pactl -f json list sink-inputs 2>/dev/null | jq -r \
+      '.[] | select((.properties["node.name"] // "") | startswith("connect6.") | not) | .index'); do
+    pactl move-sink-input "$id" "$SINK" 2>/dev/null
+  done
+}
+
+# Ne consomme rien au repos : bloque sur les evenements PipeWire.
+pactl subscribe | while read -r line; do
+  case "$line" in
+    *"'new' on card"*)
+      sleep 2
+      if pactl list cards short | grep -q Lewitt_GmbH_CONNECT_6; then
+        # ExecStartPre du service regenere la config pour la carte branchee
+        systemctl --user restart connect6-loopbacks.service
+        restore_defaults
+      fi ;;
+  esac
+done

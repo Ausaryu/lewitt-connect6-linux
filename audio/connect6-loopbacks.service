@@ -1,0 +1,14 @@
+[Unit]
+Description=Sorties/entrees nommees Lewitt CONNECT 6
+After=pipewire.service wireplumber.service
+Requires=pipewire.service
+
+[Service]
+# Regenere la config pour la carte branchee (garde l'existante si la carte est absente)
+ExecStartPre=-%h/.local/bin/connect6-audio generate --quiet
+ExecStart=/usr/bin/pipewire -c %h/.config/pipewire/connect6.conf
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=pipewire.service

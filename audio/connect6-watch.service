@@ -1,0 +1,12 @@
+[Unit]
+Description=Relance CONNECT 6 au rebranchement
+After=pipewire-pulse.service connect6-loopbacks.service
+Requires=pipewire-pulse.service
+
+[Service]
+ExecStart=%h/.local/bin/connect6-watch
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target
